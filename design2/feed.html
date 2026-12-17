@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your matches: ParkMatch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<link rel="stylesheet" href="motion.css">
+<script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>
+  body { height: 100vh; overflow: hidden; background: #0d1813; }
+  .wrap { display: grid; grid-template-columns: minmax(420px, 44%) 1fr; height: 100vh; }
+  /* one park per screen, swipe or scroll to the next (like a short-video feed) */
+  .feed { height: 100vh; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; }
+  .feed::-webkit-scrollbar { display: none; }
+  .card { position: relative; height: 100vh; scroll-snap-align: start; overflow: hidden; color: #fff; }
+  .card .img { position: absolute; inset: 0; background: var(--img) center / cover; transform: scale(1.12); transition: transform 1.4s var(--ease); }
+  .card.live .img { transform: scale(1); }
+  .card::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.45) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 45%, rgba(0,0,0,.86) 100%); }
+  .card .top { position: absolute; z-index: 2; left: 28px; right: 28px; top: 84px; display: flex; justify-content: space-between; align-items: center; }
+  .rank { font-weight: 700; font-size: 14px; letter-spacing: .04em; opacity: .9; }
+  .ring { position: relative; width: 74px; height: 74px; }
+  .ring svg { transform: rotate(-90deg); }
+  .ring circle { fill: none; stroke-width: 7; }
+  .ring .track { stroke: rgba(255,255,255,.25); }
+  .ring .arc { stroke: var(--moss); stroke-linecap: round; stroke-dasharray: 201; stroke-dashoffset: 201; transition: stroke-dashoffset 1.1s var(--ease) .25s; }
+  .ring.part .arc { stroke: var(--sun-2); }
+  .ring b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 18px; font-weight: 800; }
+  .ring small { position: absolute; left: 0; right: 0; bottom: -18px; text-align: center; font-size: 11px; opacity: .85; }
+  .card .bottom { position: absolute; z-index: 2; left: 28px; right: 28px; bottom: 34px; }
+  .card h2 { font-size: clamp(34px, 3.4vw, 50px); line-height: 1.02; }
+  .card .meta { opacity: .85; margin: 8px 0 16px; font-size: 15px; }
+  .glance { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+  .g { display: inline-flex; align-items: center; gap: 7px; padding: 9px 13px; border-radius: 999px; font-weight: 600; font-size: 14.5px;
+       background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.28); backdrop-filter: blur(10px); }
+  .g.yes { background: rgba(155,192,122,.28); border-color: rgba(155,192,122,.6); }
+  .g.no { background: rgba(240,127,53,.25); border-color: rgba(240,127,53,.6); }
+  .g.quiet { background: #fff; color: var(--forest); border-color: #fff; }
+  .card .crowd { height: 40px; } .card .crowd i { background: rgba(255,255,255,.35); }
+  .actions { display: flex; gap: 10px; margin-top: 18px; }
+  .act { display: inline-flex; align-items: center; gap: 8px; padding: 13px 18px; border-radius: 999px; font-weight: 700; background: rgba(255,255,255,.16);
+         border: 1px solid rgba(255,255,255,.3); backdrop-filter: blur(10px); transition: transform .3s var(--spring), background .2s; }
+  .act:hover { transform: scale(1.06); }
+  .act.main { background: #fff; color: var(--ink); border-color: #fff; margin-left: auto; }
+  .act.saved { background: var(--sun); border-color: var(--sun); }
+  .act.saved svg { animation: pop .45s var(--spring); }
+  @keyframes pop { 0% { transform: scale(.4); } 100% { transform: scale(1); } }
+  .card .bottom > * { opacity: 0; transform: translateY(18px); transition: opacity .6s var(--ease), transform .6s var(--ease); }
+  .card.live .bottom > * { opacity: 1; transform: none; }
+  .card.live .bottom > *:nth-child(2) { transition-delay: .08s; } .card.live .bottom > *:nth-child(3) { transition-delay: .16s; }
+  .card.live .bottom > *:nth-child(4) { transition-delay: .24s; } .card.live .bottom > *:nth-child(5) { transition-delay: .32s; }
+  .dots { position: fixed; z-index: 40; left: calc(44% - 22px); top: 50%; transform: translateY(-50%); display: grid; gap: 7px; }
+  .dots i { width: 6px; height: 6px; border-radius: 9px; background: rgba(255,255,255,.4); transition: height .3s var(--ease), background .3s; }
+  .dots i.on { height: 22px; background: #fff; }
+  .swipe-hint { position: absolute; z-index: 3; left: 50%; bottom: 8px; transform: translateX(-50%); font-size: 12px; opacity: .7; display: flex; gap: 6px; align-items: center; animation: floaty 2s infinite; }
+  #map { height: 100vh; }
+  .nav .pill-btn { background: rgba(16, 32, 26, 0.62); border-color: rgba(255, 255, 255, 0.25); color: #fff; }
+  .pin { width: 16px; height: 16px; border-radius: 50%; background: var(--forest-2); border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.35); transition: transform .35s var(--spring), background .2s; }
+  .pin.part { background: var(--sun); }
+  .pin.on { transform: scale(1.9); background: var(--sun); box-shadow: 0 0 0 8px rgba(240,127,53,.25), 0 2px 8px rgba(0,0,0,.35); }
+  .maplabel { position: absolute; z-index: 5; right: 22px; top: 84px; background: #fff; color: var(--ink); border-radius: 16px; padding: 12px 16px; box-shadow: var(--shadow); font-size: 14px; max-width: 280px; }
+  .maplabel b { font-family: "Fraunces", serif; font-size: 18px; display: block; }
+  .mapside { position: relative; }
+  .maptoggle { display: none; }
+  .short { display: none; }
+  @media (max-width: 860px) {
+    .wrap { grid-template-columns: 1fr; }
+    .mapside { position: fixed; inset: 0; z-index: 60; transform: translateY(100%); transition: transform .5s var(--ease); }
+    .mapside.open { transform: none; }
+    .dots { left: auto; right: 10px; }
+    .maptoggle { display: inline-flex; position: fixed; z-index: 70; left: 16px; top: 168px; padding: 9px 14px; }
+    .long, .swipe-hint { display: none; } .short { display: inline; }
+    .card .top { top: 76px; left: 18px; right: 18px; } .card .bottom { left: 18px; right: 18px; bottom: 30px; }
+  }
+</style>
+</head>
+<body>
+<nav class="nav" id="nav">
+  <a class="logo" href="index.html"><span class="mark"><i data-lucide="mountain-snow"></i></span>ParkMatch</a>
+  <span class="grow"></span>
+  <span class="pill-btn"><i data-lucide="sliders-horizontal"></i><span class="long">Washington · Hiking · Camping</span><span class="short">3 filters</span></span>
+  <span class="pill-btn" id="savedcount"><i data-lucide="heart"></i>0</span>
+</nav>
+<div class="wrap">
+  <main class="feed" id="feed"></main>
+  <aside class="mapside" id="mapside"><div id="map"></div><div class="maplabel" id="maplabel"></div></aside>
+</div>
+<div class="dots" id="dots"></div>
+<button class="act maptoggle" id="maptoggle"><i data-lucide="map"></i>Map</button>
+
+<script src="../design/data.js"></script>
+<script src="../design/common.js"></script>
+<script>
+(() => {
+  const parks = window.PM_DATA.results;
+  const feed = document.getElementById("feed");
+  feed.innerHTML = parks.map((p, i) => {
+    const r = readReasons(p.reasons);
+    const pct = Math.round(p.score * 100);
+    const m = p.months, quiet = quietMonths(m), peak = m ? Math.max(...m) : 1;
+    const busy = m ? m.map((v, j) => [v, j]).sort((a, b) => b[0] - a[0]).slice(0, 3).map(x => x[1]) : [];
+    const quietText = m ? "Quiet in " + quiet.sort((a, b) => a - b).map(j => MONTH_NAMES[j].slice(0, 3)).join(", ") : "No crowd data";
+    return `<section class="card" data-i="${i}" style="--img:url('${p.image}')"><div class="img"></div>
+      <div class="top"><span class="rank">MATCH ${i + 1} OF ${parks.length}</span>
+        <div class="ring ${pct < 100 ? "part" : ""}"><svg width="74" height="74"><circle class="track" cx="37" cy="37" r="32"/><circle class="arc" cx="37" cy="37" r="32" data-pct="${pct}"/></svg><b>${pct}%</b><small>match</small></div></div>
+      <div class="bottom">
+        <h2>${p.name}</h2>
+        <div class="meta">${p.designation || "Park"} · ${p.states.replaceAll(",", ", ")}</div>
+        <div class="glance">
+          ${r.have.map(a => `<span class="g yes"><i data-lucide="check"></i>${a}</span>`).join("")}
+          ${r.missing.map(a => `<span class="g no"><i data-lucide="x"></i>No ${a.toLowerCase()}</span>`).join("")}
+          <span class="g"><i data-lucide="ticket"></i>${feeLabel(p.fee)}</span>
+          <span class="g quiet"><i data-lucide="users"></i>${quietText}</span>
+        </div>
+        ${m ? `<div class="crowd">${m.map((v, j) => `<i data-h="${Math.max(8, v / peak * 100)}" class="${busy.includes(j) ? "b" : quiet.includes(j) ? "q" : ""} ${j === THIS_MONTH ? "now" : ""}" style="--k:${j}"></i>`).join("")}</div>
+               <div class="crowd-l">${MONTHS.map(x => `<span>${x}</span>`).join("")}</div>` : ""}
+        <div class="actions"><button class="act save"><i data-lucide="heart"></i>Save</button><button class="act"><i data-lucide="columns-3"></i>Compare</button>
+          <a class="act main" href="park.html">Details <i data-lucide="arrow-right"></i></a></div>
+      </div>
+      ${i === 0 ? '<span class="swipe-hint"><i data-lucide="chevrons-down"></i>Scroll or swipe for the next park</span>' : ""}
+    </section>`;
+  }).join("");
+  document.getElementById("dots").innerHTML = parks.map(() => "<i></i>").join("");
+
+  const map = new maplibregl.Map({ container: "map", style: "https://tiles.openfreemap.org/styles/liberty",
+    center: [-121.5, 47.4], zoom: 6, attributionControl: { compact: true } });
+  const pins = parks.map(p => {
+    const el = document.createElement("div");
+    el.className = "pin" + (p.score < 1 ? " part" : "");
+    new maplibregl.Marker({ element: el }).setLngLat([p.lon, p.lat]).addTo(map);
+    return el;
+  });
+
+  // whichever card fills the screen is "live": animate it, fly the map to it
+  let current = -1;
+  const io = new IntersectionObserver(entries => entries.forEach(e => {
+    if (!e.isIntersecting) return;
+    const i = Number(e.target.dataset.i);
+    e.target.classList.add("live");
+    e.target.querySelectorAll(".crowd i").forEach(b => b.style.height = b.dataset.h + "%");
+    const arc = e.target.querySelector(".arc");
+    arc.style.strokeDashoffset = 201 * (1 - arc.dataset.pct / 100);
+    if (i === current) return;
+    current = i;
+    document.querySelectorAll(".dots i").forEach((d, k) => d.classList.toggle("on", k === i));
+    pins.forEach((el, k) => el.classList.toggle("on", k === i));
+    const p = parks[i];
+    map.flyTo({ center: [p.lon, p.lat], zoom: 7.4, speed: 0.9, curve: 1.4, essential: true });
+    document.getElementById("maplabel").innerHTML = `<b>${p.name}</b>${p.designation || "Park"} · ${feeLabel(p.fee)} · ${p.campgrounds} campgrounds`;
+  }), { threshold: 0.6 });
+  document.querySelectorAll(".card").forEach(c => io.observe(c));
+
+  let saved = 0;
+  document.querySelectorAll(".save").forEach(b => b.addEventListener("click", () => {
+    b.classList.toggle("saved"); saved += b.classList.contains("saved") ? 1 : -1;
+    document.getElementById("savedcount").innerHTML = `<i data-lucide="heart"></i>${saved}`; lucide.createIcons();
+  }));
+  addEventListener("keydown", e => {
+    if (!["ArrowDown", "ArrowUp"].includes(e.key)) return;
+    const k = Math.max(0, Math.min(parks.length - 1, current + (e.key === "ArrowDown" ? 1 : -1)));
+    document.querySelector(`.card[data-i="${k}"]`).scrollIntoView({ behavior: "smooth" });
+  });
+  document.getElementById("maptoggle").addEventListener("click", () => {
+    const side = document.getElementById("mapside"); side.classList.toggle("open"); map.resize();
+  });
+  lucide.createIcons();
+})();
+</script>
+</body>
+</html>
