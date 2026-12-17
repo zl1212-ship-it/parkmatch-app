@@ -14,11 +14,15 @@ side by side.
 
 - `docs/` is the whole site: plain HTML, CSS and JavaScript, with no build step.
 - `docs/parks.js` holds the data for every park. `scripts/build_site_data.py` builds it.
-- The matching rules are in `docs/app.js`:
-  - scenery uses the NPS topics for each park (for example Mountains, Volcanoes and Glaciers);
+- The matching rules are in `docs/app.js`, and they are the same as in the `parkmatch` package:
+  - scenery uses the NPS topics for each park (for example Mountains, Volcanoes and Glaciers), plus
+    whole words in the park's name and description, because some parks have few or no topics
+    (Great Smoky Mountains has none); dunes and desert words only count in the dry Southwest;
   - activities use the NPS activity names;
   - "in season" means the months you picked get at least 90% of the park's average monthly visits;
-  - "fewer crowds" means the park's visits in those months are below the median for all parks.
+  - "fewer crowds" means the park's visits in those months are below the median for all parks;
+  - the sweet spot is the least busy month that still gets at least half of the busiest month's
+    visits, leaving out the two busiest months.
 - The score is the share of your choices a park meets. Parks with the same score are listed with
   nature sites first when you picked scenery, then by how many people visit them in a year.
 
