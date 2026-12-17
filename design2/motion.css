@@ -15,6 +15,9 @@
   --sun: #f07f35;
   --sun-2: #ffb35c;
   --sky: #bfe0ff;
+  --pop: #46b265;        /* popular / busy: green */
+  --pop-2: #9be48f;
+  --pop-glow: rgba(70, 178, 101, 0.55);
   --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --shadow: 0 18px 50px rgba(16, 32, 26, 0.18), 0 3px 10px rgba(16, 32, 26, 0.08);
@@ -44,13 +47,13 @@ svg.lucide { width: 20px; height: 20px; stroke-width: 2; vertical-align: -4px; }
 .pop.in { transform: none; opacity: 1; }
 @keyframes kenburns { from { transform: scale(1.02); } to { transform: scale(1.14) translate(-1.5%, -1%); } }
 @keyframes floaty { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
-@keyframes glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(240, 127, 53, 0.55); } 70% { box-shadow: 0 0 0 16px rgba(240, 127, 53, 0); } }
+@keyframes glow { 0%, 100% { box-shadow: 0 0 0 0 var(--pop-glow); } 70% { box-shadow: 0 0 0 16px rgba(70, 178, 101, 0); } }
 @keyframes shimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } }
 
-/* crowd strip: 12 months, the quiet ones green, the busy ones orange, "now" outlined */
+/* crowd strip: 12 months, the busiest ones green (most popular), the quiet ones dimmer, "now" outlined */
 .crowd { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; align-items: end; height: 30px; }
 .crowd i { display: block; border-radius: 3px; background: rgba(255, 255, 255, 0.45); height: 0; transition: height 0.8s var(--ease); transition-delay: calc(var(--k) * 40ms); }
-.crowd i.q { background: var(--moss); } .crowd i.b { background: var(--sun); }
+.crowd i.q { background: rgba(255, 255, 255, 0.22); } .crowd i.b { background: #7ed98a; }
 .crowd i.now { outline: 2px solid #fff; outline-offset: 1px; }
 .crowd-l { display: grid; grid-template-columns: repeat(12, 1fr); font-size: 10.5px; text-align: center; opacity: 0.75; margin-top: 4px; }
 

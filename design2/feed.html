@@ -39,7 +39,7 @@
   .g.yes { background: rgba(155,192,122,.28); border-color: rgba(155,192,122,.6); }
   .g.no { background: rgba(240,127,53,.25); border-color: rgba(240,127,53,.6); }
   .g.quiet { background: #fff; color: var(--forest); border-color: #fff; }
-  .card .crowd { height: 40px; } .card .crowd i { background: rgba(255,255,255,.35); }
+  .card .crowd { height: 40px; } .card .crowd i:not(.q):not(.b) { background: rgba(255,255,255,.4); }
   .actions { display: flex; gap: 10px; margin-top: 18px; }
   .act { display: inline-flex; align-items: center; gap: 8px; padding: 13px 18px; border-radius: 999px; font-weight: 700; background: rgba(255,255,255,.16);
          border: 1px solid rgba(255,255,255,.3); backdrop-filter: blur(10px); transition: transform .3s var(--spring), background .2s; }

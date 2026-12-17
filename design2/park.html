@@ -35,8 +35,8 @@
   section.block .lead { color: var(--ink-2); margin: 8px 0 22px; font-size: 16.5px; }
   .chart { position: relative; background: #fff; border: 1px solid var(--line); border-radius: 26px; padding: 34px 26px 18px; }
   .bars { display: grid; grid-template-columns: repeat(12, 1fr); gap: 12px; align-items: end; height: 260px; }
-  .bar { position: relative; height: 0; border-radius: 10px 10px 4px 4px; background: #dfe9da; transition: height 1s var(--ease); transition-delay: calc(var(--k) * 60ms); }
-  .bar.q { background: var(--moss); } .bar.b { background: linear-gradient(180deg, var(--sun-2), var(--sun)); }
+  .bar { position: relative; height: 0; border-radius: 10px 10px 4px 4px; background: #cfe5c6; transition: height 1s var(--ease); transition-delay: calc(var(--k) * 60ms); }
+  .bar.q { background: #dfe6ec; } .bar.b { background: linear-gradient(180deg, #6cc27a, #2c7a4b); }
   .bar .v { position: absolute; top: -22px; left: 50%; transform: translateX(-50%); font-size: 12px; font-weight: 600; color: var(--ink-2); opacity: 0; transition: opacity .4s; transition-delay: calc(.6s + var(--k) * 60ms); }
   .chart.in .bar .v { opacity: 1; }
   .bar.now::after { content: "Now"; position: absolute; bottom: -46px; left: 50%; transform: translateX(-50%); font-size: 11px; font-weight: 700; color: #fff; background: var(--ink); padding: 3px 7px; border-radius: 99px; }
@@ -94,7 +94,7 @@
     <div class="chart" id="chart">
       <div class="bars" id="bars"></div>
       <div class="mlab" id="mlab"></div>
-      <div class="legend"><span><i style="background:var(--moss)"></i>Quietest months</span><span><i style="background:#dfe9da"></i>In between</span><span><i style="background:var(--sun)"></i>Busiest months</span></div>
+      <div class="legend"><span><i style="background:#dfe6ec"></i>Quietest months</span><span><i style="background:#cfe5c6"></i>In between</span><span><i style="background:#3f9a5c"></i>Busiest months</span></div>
     </div>
   </section>
   <section class="block">
