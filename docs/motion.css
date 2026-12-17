@@ -62,3 +62,15 @@ svg.lucide { width: 20px; height: 20px; stroke-width: 2; vertical-align: -4px; }
   .rise, .pop { opacity: 1; transform: none; }
 }
 @media (max-width: 760px) { .nav { padding: 12px 14px; gap: 8px; } .pill-btn { padding: 9px 11px; } }
+
+/* app additions */
+.nav .links { display: flex; gap: 8px; }
+.pill-btn b.n { min-width: 20px; height: 20px; border-radius: 99px; display: inline-grid; place-items: center; font-size: 12px; background: var(--pop); color: #fff; padding: 0 6px; }
+.noimg { background: linear-gradient(135deg, #2c6a4a, #17402d 55%, #0d2a1e) !important; }
+.noimg::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 70% 30%, rgba(155, 228, 143, 0.25), transparent 55%); }
+.empty { max-width: 560px; margin: 0 auto; text-align: center; padding: 140px 24px; color: #fff; }
+.empty h2 { font-size: 40px; margin-bottom: 12px; }
+.empty p { opacity: 0.85; line-height: 1.6; }
+.empty a { display: inline-flex; gap: 8px; margin-top: 18px; padding: 14px 22px; border-radius: 999px; background: #fff; color: var(--ink); font-weight: 700; }
+@media (max-width: 760px) { .nav .links .txt { display: none; } }
+@media (max-width: 440px) { .logo.slim .word, .nav .long { display: none; } .nav { gap: 6px; } }

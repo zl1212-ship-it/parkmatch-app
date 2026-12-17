@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%2317402d%27/%3E%3Cpath d=%27M5 24 13 11l4 6 3-4 7 11z%27 fill=%27%239be48f%27/%3E%3C/svg%3E">
+<title>Compare parks: ParkMatch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="motion.css">
+<script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<style>
+  body { background: var(--paper); }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 104px 32px 80px; }
+  .wrap h1 { font-size: clamp(36px, 4.4vw, 58px); }
+  .wrap .lead { color: var(--ink-2); margin: 10px 0 30px; font-size: 17px; }
+  .table { display: grid; grid-template-columns: 190px repeat(var(--n), minmax(230px, 1fr)); gap: 0 18px; overflow-x: auto; padding-bottom: 6px; }
+  .head { position: relative; height: 230px; border-radius: 24px; overflow: hidden; color: #fff; box-shadow: var(--shadow); margin-bottom: 14px; }
+  .head .img { position: absolute; inset: 0; background: var(--img) center / cover; }
+  .head::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.05) 35%, rgba(0,0,0,.78)); }
+  .head h3 { position: absolute; z-index: 2; left: 16px; right: 16px; bottom: 14px; font-size: 22px; line-height: 1.1; }
+  .head .x { position: absolute; z-index: 3; right: 12px; top: 12px; width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,.9); color: var(--ink); display: grid; place-items: center; }
+  .label { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--ink-2); font-size: 14.5px; border-top: 1px solid var(--line); padding: 16px 0; }
+  .cell { border-top: 1px solid var(--line); padding: 14px 4px; font-size: 16px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 58px; }
+  .cell b { font-family: "Fraunces", serif; font-size: 22px; }
+  .best { display: inline-flex; gap: 5px; align-items: center; padding: 4px 9px; border-radius: 99px; background: #e4f5e2; color: #1f6b3d; font-size: 12.5px; font-weight: 700; }
+  .cell .crowd { width: 100%; height: 34px; }
+  .cell .crowd i { background: #dfe6ec; } .cell .crowd i.b { background: #46b265; } .cell .crowd i.q { background: #eef1f4; } .cell .crowd i.now { outline-color: var(--ink); }
+  .cell .crowd-l { width: 100%; color: var(--muted); }
+  .icons { display: flex; gap: 6px; flex-wrap: wrap; }
+  .icons span { width: 36px; height: 36px; border-radius: 12px; background: var(--sand); display: grid; place-items: center; color: var(--forest-2); }
+  .go { display: inline-flex; gap: 8px; align-items: center; padding: 11px 16px; border-radius: 999px; background: var(--forest); color: #fff; font-weight: 700; font-size: 14px; }
+  .nav { background: rgba(255,253,248,.92); color: var(--ink); box-shadow: 0 1px 0 var(--line); }
+  .nav .pill-btn { background: #fff; border-color: var(--line); }
+  .empty-light { text-align: center; padding: 60px 20px; color: var(--ink-2); }
+  .empty-light a { display: inline-flex; gap: 8px; margin-top: 16px; padding: 14px 22px; border-radius: 999px; background: var(--forest); color: #fff; font-weight: 700; }
+  @media (max-width: 860px) {
+    .wrap { padding: 92px 16px 60px; }
+    .table { grid-template-columns: 120px repeat(var(--n), 72vw); }
+    .label { font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+<nav class="nav" id="nav"></nav>
+<div class="wrap">
+  <h1 class="rise">Side by side</h1>
+  <p class="lead rise" style="--d:.08s">The numbers that decide a trip, lined up. Green marks the best of the group.</p>
+  <div id="table"></div>
+</div>
+<script src="parks.js"></script>
+<script src="app.js"></script>
+<script>
+(() => {
+  document.getElementById("nav").innerHTML = navHtml();
+  const fromUrl = (new URLSearchParams(location.search).get("codes") || "").split(",").filter(c => BY_CODE[c]);
+  let codes = fromUrl.length ? fromUrl : store.get("compare").filter(c => BY_CODE[c]);
+
+  function render() {
+    const box = document.getElementById("table");
+    if (codes.length < 2) {
+      box.innerHTML = `<div class="empty-light"><p>Pick two or three parks with the <b>Compare</b> button on your matches, then come back here.</p>
+        <a href="feed.html"><i data-lucide="sparkles"></i>See my matches</a></div>`;
+      lucide.createIcons(); updateCounts(); return;
+    }
+    const parks = codes.map(c => BY_CODE[c]);
+    const fees = parks.map(p => p.fee), visits = parks.map(yearly);
+    const minFee = Math.min(...fees.filter(f => f !== null)), maxCamp = Math.max(...parks.map(p => p.campgrounds));
+    const minVisits = Math.min(...visits.filter(v => v !== null));
+    const accCount = p => p.amenities.filter(a => /accessib|wheelchair|assistive/i.test(a)).length;
+    const maxAcc = Math.max(...parks.map(accCount));
+    const best = on => (on ? `<span class="best"><i data-lucide="check"></i>Best</span>` : "");
+    const rows = [
+      ["ticket", "Entrance fee", p => `<b>${feeLabel(p)}</b>${best(p.fee !== null && p.fee === minFee)}`],
+      ["tent", "Campgrounds", p => `<b>${p.campgrounds}</b>${best(p.campgrounds === maxCamp && maxCamp > 0)}`],
+      ["users", "Visits a year", p => yearly(p) ? `<b>${shortNumber(yearly(p))}</b>${yearly(p) === minVisits ? '<span class="best"><i data-lucide="check"></i>Quietest</span>' : ""}` : "Not counted"],
+      ["calendar-heart", "Sweet spot", p => { const s = sweetSpot(p); return s ? `<b>${MONTH_NAMES[s.month]}</b><span>${s.fewer}% fewer than ${MONTH_NAMES[s.peak].slice(0, 3)}</span>` : "No data"; }],
+      ["bar-chart-3", "Crowds by month", p => crowdStrip(p) || "No data"],
+      ["footprints", "Things to do", p => `<div class="icons">${p.activities.filter(a => a in ACTIVITY_ICONS).slice(0, 6).map(a => `<span title="${a}"><i data-lucide="${ACTIVITY_ICONS[a]}"></i></span>`).join("")}</div><span>${p.activities.length} in all</span>`],
+      ["accessibility", "Accessibility", p => `<b>${accCount(p)}</b><span>features listed</span>${best(accCount(p) === maxAcc && maxAcc > 0)}`],
+      ["baby", "Kids program", p => p.activities.includes("Junior Ranger Program") ? `<span class="best"><i data-lucide="check"></i>Junior Ranger</span>` : "None listed"],
+      ["external-link", "Plan it", p => `<a class="go" href="park.html?code=${p.code}">Details <i data-lucide="arrow-right"></i></a>`],
+    ];
+    box.innerHTML = `<div class="table" style="--n:${parks.length}">
+      <div></div>${parks.map(p => `<div class="head rise"><div class="img${photoClass(p)}" style="--img:url('${p.image}')"></div>
+        <button class="x" data-code="${p.code}" title="Remove"><i data-lucide="x"></i></button><h3>${p.name}</h3></div>`).join("")}
+      ${rows.map(([ic, label, f]) => `<div class="label"><i data-lucide="${ic}"></i>${label}</div>${parks.map(p => `<div class="cell reveal-bars">${f(p)}</div>`).join("")}`).join("")}
+    </div>`;
+    box.querySelectorAll(".x").forEach(b => b.addEventListener("click", () => {
+      codes = codes.filter(c => c !== b.dataset.code);
+      if (!fromUrl.length) store.set("compare", codes);
+      render();
+    }));
+    lucide.createIcons(); updateCounts(); playIn(box);
+  }
+  render();
+  playIn();
+})();
+</script>
+</body>
+</html>

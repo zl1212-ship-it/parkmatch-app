@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%2317402d%27/%3E%3Cpath d=%27M5 24 13 11l4 6 3-4 7 11z%27 fill=%27%239be48f%27/%3E%3C/svg%3E">
 <title>Your matches: ParkMatch</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -65,6 +66,10 @@
   .maplabel b { font-family: "Fraunces", serif; font-size: 18px; display: block; }
   .mapside { position: relative; }
   .maptoggle { display: none; }
+  .ring.none { display: none; }
+  .edit b { font-weight: 700; }
+  .act.on { background: var(--pop); border-color: var(--pop); }
+  #feed .empty-wrap { height: 100vh; display: grid; place-items: center; }
   .short { display: none; }
   @media (max-width: 860px) {
     .wrap { grid-template-columns: 1fr; }
@@ -79,12 +84,7 @@
 </style>
 </head>
 <body>
-<nav class="nav" id="nav">
-  <a class="logo" href="index.html"><span class="mark"><i data-lucide="mountain-snow"></i></span>ParkMatch</a>
-  <span class="grow"></span>
-  <span class="pill-btn"><i data-lucide="sliders-horizontal"></i><span class="long">Washington · Hiking · Camping</span><span class="short">3 filters</span></span>
-  <span class="pill-btn" id="savedcount"><i data-lucide="heart"></i>0</span>
-</nav>
+<nav class="nav" id="nav"></nav>
 <div class="wrap">
   <main class="feed" id="feed"></main>
   <aside class="mapside" id="mapside"><div id="map"></div><div class="maplabel" id="maplabel"></div></aside>
@@ -92,80 +92,113 @@
 <div class="dots" id="dots"></div>
 <button class="act maptoggle" id="maptoggle"><i data-lucide="map"></i>Map</button>
 
-<script src="../design/data.js"></script>
-<script src="../design/common.js"></script>
+<script src="parks.js"></script>
+<script src="app.js"></script>
 <script>
 (() => {
-  const parks = window.PM_DATA.results;
+  const q = new URLSearchParams(location.search);
+  const savedMode = q.get("saved") === "1";
+  const c = readChoices();
+  const anyChoice = c.vibe || c.acts.length || c.when || c.needs.length || c.state;
+  let items;
+  if (savedMode) {
+    items = store.get("saved").map(code => BY_CODE[code]).filter(Boolean).map(p => ({ park: p, score: null, checks: [] }));
+  } else {
+    items = match(anyChoice ? c : { vibe: null, acts: [], when: "now", needs: [], state: null });
+  }
+  const label = savedMode ? "Saved parks" : choicesLabel(anyChoice ? c : { vibe: null, acts: [], when: "now", needs: [], state: null });
+  document.getElementById("nav").innerHTML = navHtml(
+    `<a class="pill-btn edit" href="index.html#quiz"><i data-lucide="sliders-horizontal"></i><span class="long">${label}</span><span class="short">Edit</span></a>`);
+  updateCounts();
+
   const feed = document.getElementById("feed");
-  feed.innerHTML = parks.map((p, i) => {
-    const r = readReasons(p.reasons);
-    const pct = Math.round(p.score * 100);
-    const m = p.months, quiet = quietMonths(m), peak = m ? Math.max(...m) : 1;
-    const busy = m ? m.map((v, j) => [v, j]).sort((a, b) => b[0] - a[0]).slice(0, 3).map(x => x[1]) : [];
-    const quietText = m ? "Quiet in " + quiet.sort((a, b) => a - b).map(j => MONTH_NAMES[j].slice(0, 3)).join(", ") : "No crowd data";
-    return `<section class="card" data-i="${i}" style="--img:url('${p.image}')"><div class="img"></div>
-      <div class="top"><span class="rank">MATCH ${i + 1} OF ${parks.length}</span>
-        <div class="ring ${pct < 100 ? "part" : ""}"><svg width="74" height="74"><circle class="track" cx="37" cy="37" r="32"/><circle class="arc" cx="37" cy="37" r="32" data-pct="${pct}"/></svg><b>${pct}%</b><small>match</small></div></div>
+  if (!items.length) {
+    feed.innerHTML = `<div class="empty-wrap"><div class="empty"><h2>${savedMode ? "Nothing saved yet" : "No parks fit all of that"}</h2>
+      <p>${savedMode ? "Tap the heart on any park to keep it here." : "Try fewer choices, or a different season."}</p>
+      <a href="index.html#quiz"><i data-lucide="sliders-horizontal"></i>${savedMode ? "Find parks" : "Change my answers"}</a></div></div>`;
+    document.getElementById("mapside").style.display = "none";
+    lucide.createIcons();
+    return;
+  }
+
+  const saved = new Set(store.get("saved")), comparing = new Set(store.get("compare"));
+  feed.innerHTML = items.map(({ park: p, score, checks }, i) => {
+    const pct = score === null ? null : Math.round(score * 100);
+    const chips = checks.map(x => x.ok ? `<span class="g yes"><i data-lucide="check"></i>${x.yes}</span>` : `<span class="g no"><i data-lucide="x"></i>${x.no}</span>`).join("");
+    return `<section class="card" data-i="${i}" style="--img:url('${p.image}')"><div class="img${photoClass(p)}"></div>
+      <div class="top"><span class="rank">${savedMode ? "SAVED" : "MATCH"} ${i + 1} OF ${items.length}</span>
+        <div class="ring ${pct === null ? "none" : pct < 100 ? "part" : ""}"><svg width="74" height="74"><circle class="track" cx="37" cy="37" r="32"/><circle class="arc" cx="37" cy="37" r="32" data-pct="${pct || 0}"/></svg><b>${pct}%</b><small>match</small></div></div>
       <div class="bottom">
         <h2>${p.name}</h2>
-        <div class="meta">${p.designation || "Park"} · ${p.states.replaceAll(",", ", ")}</div>
-        <div class="glance">
-          ${r.have.map(a => `<span class="g yes"><i data-lucide="check"></i>${a}</span>`).join("")}
-          ${r.missing.map(a => `<span class="g no"><i data-lucide="x"></i>No ${a.toLowerCase()}</span>`).join("")}
-          <span class="g"><i data-lucide="ticket"></i>${feeLabel(p.fee)}</span>
-          <span class="g quiet"><i data-lucide="users"></i>${quietText}</span>
-        </div>
-        ${m ? `<div class="crowd">${m.map((v, j) => `<i data-h="${Math.max(8, v / peak * 100)}" class="${busy.includes(j) ? "b" : quiet.includes(j) ? "q" : ""} ${j === THIS_MONTH ? "now" : ""}" style="--k:${j}"></i>`).join("")}</div>
-               <div class="crowd-l">${MONTHS.map(x => `<span>${x}</span>`).join("")}</div>` : ""}
-        <div class="actions"><button class="act save"><i data-lucide="heart"></i>Save</button><button class="act"><i data-lucide="columns-3"></i>Compare</button>
-          <a class="act main" href="park.html">Details <i data-lucide="arrow-right"></i></a></div>
+        <div class="meta">${p.designation || "Park"} · ${p.states.join(", ")}</div>
+        <div class="glance">${chips}
+          <span class="g"><i data-lucide="ticket"></i>${feeLabel(p)}</span>
+          <span class="g quiet"><i data-lucide="users"></i>${quietText(p)}</span></div>
+        ${crowdStrip(p)}
+        <div class="actions">
+          <button class="act save ${saved.has(p.code) ? "saved" : ""}" data-code="${p.code}"><i data-lucide="heart"></i>${saved.has(p.code) ? "Saved" : "Save"}</button>
+          <button class="act cmp ${comparing.has(p.code) ? "on" : ""}" data-code="${p.code}"><i data-lucide="${comparing.has(p.code) ? "check" : "columns-3"}"></i>Compare</button>
+          <a class="act main" href="park.html?code=${p.code}">Details <i data-lucide="arrow-right"></i></a></div>
       </div>
-      ${i === 0 ? '<span class="swipe-hint"><i data-lucide="chevrons-down"></i>Scroll or swipe for the next park</span>' : ""}
+      ${i === 0 && items.length > 1 ? '<span class="swipe-hint"><i data-lucide="chevrons-down"></i>Scroll or swipe for the next park</span>' : ""}
     </section>`;
   }).join("");
-  document.getElementById("dots").innerHTML = parks.map(() => "<i></i>").join("");
+  document.getElementById("dots").innerHTML = items.map(() => "<i></i>").join("");
 
   const map = new maplibregl.Map({ container: "map", style: "https://tiles.openfreemap.org/styles/liberty",
-    center: [-121.5, 47.4], zoom: 6, attributionControl: { compact: true } });
-  const pins = parks.map(p => {
+    center: [-98.6, 39.8], zoom: 3, attributionControl: { compact: true } });
+  const pins = items.map(({ park: p, score }, i) => {
     const el = document.createElement("div");
-    el.className = "pin" + (p.score < 1 ? " part" : "");
+    el.className = "pin" + (score !== null && score < 1 ? " part" : "");
+    el.title = p.name;
+    el.addEventListener("click", () => document.querySelector(`.card[data-i="${i}"]`).scrollIntoView({ behavior: "smooth" }));
     new maplibregl.Marker({ element: el }).setLngLat([p.lon, p.lat]).addTo(map);
     return el;
   });
 
-  // whichever card fills the screen is "live": animate it, fly the map to it
   let current = -1;
   const io = new IntersectionObserver(entries => entries.forEach(e => {
     if (!e.isIntersecting) return;
     const i = Number(e.target.dataset.i);
     e.target.classList.add("live");
-    e.target.querySelectorAll(".crowd i").forEach(b => b.style.height = b.dataset.h + "%");
+    e.target.querySelectorAll(".crowd i").forEach(b => { b.style.height = b.dataset.h + "%"; });
     const arc = e.target.querySelector(".arc");
     arc.style.strokeDashoffset = 201 * (1 - arc.dataset.pct / 100);
     if (i === current) return;
     current = i;
     document.querySelectorAll(".dots i").forEach((d, k) => d.classList.toggle("on", k === i));
     pins.forEach((el, k) => el.classList.toggle("on", k === i));
-    const p = parks[i];
-    map.flyTo({ center: [p.lon, p.lat], zoom: 7.4, speed: 0.9, curve: 1.4, essential: true });
-    document.getElementById("maplabel").innerHTML = `<b>${p.name}</b>${p.designation || "Park"} · ${feeLabel(p.fee)} · ${p.campgrounds} campgrounds`;
+    const p = items[i].park;
+    map.flyTo({ center: [p.lon, p.lat], zoom: 6.5, speed: 0.9, curve: 1.4, essential: true });
+    document.getElementById("maplabel").innerHTML = `<b>${p.name}</b>${p.designation || "Park"} · ${feeLabel(p)} · ${p.campgrounds} campground${p.campgrounds === 1 ? "" : "s"}`;
   }), { threshold: 0.6 });
-  document.querySelectorAll(".card").forEach(c => io.observe(c));
+  document.querySelectorAll(".card").forEach(card => io.observe(card));
 
-  let saved = 0;
-  document.querySelectorAll(".save").forEach(b => b.addEventListener("click", () => {
-    b.classList.toggle("saved"); saved += b.classList.contains("saved") ? 1 : -1;
-    document.getElementById("savedcount").innerHTML = `<i data-lucide="heart"></i>${saved}`; lucide.createIcons();
-  }));
+  feed.addEventListener("click", e => {
+    const save = e.target.closest(".save"), cmp = e.target.closest(".cmp");
+    if (save) {
+      const on = toggleIn("saved", save.dataset.code);
+      save.classList.toggle("saved", on);
+      save.innerHTML = `<i data-lucide="heart"></i>${on ? "Saved" : "Save"}`;
+    }
+    if (cmp) {
+      const on = toggleIn("compare", cmp.dataset.code, 3);
+      document.querySelectorAll(".cmp").forEach(b => {
+        const isOn = store.get("compare").includes(b.dataset.code);
+        b.classList.toggle("on", isOn);
+        b.innerHTML = `<i data-lucide="${isOn ? "check" : "columns-3"}"></i>Compare`;
+      });
+    }
+    if (save || cmp) lucide.createIcons();
+  });
   addEventListener("keydown", e => {
     if (!["ArrowDown", "ArrowUp"].includes(e.key)) return;
-    const k = Math.max(0, Math.min(parks.length - 1, current + (e.key === "ArrowDown" ? 1 : -1)));
+    e.preventDefault();
+    const k = Math.max(0, Math.min(items.length - 1, current + (e.key === "ArrowDown" ? 1 : -1)));
     document.querySelector(`.card[data-i="${k}"]`).scrollIntoView({ behavior: "smooth" });
   });
   document.getElementById("maptoggle").addEventListener("click", () => {
-    const side = document.getElementById("mapside"); side.classList.toggle("open"); map.resize();
+    document.getElementById("mapside").classList.toggle("open"); map.resize();
   });
   lucide.createIcons();
 })();

@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%2317402d%27/%3E%3Cpath d=%27M5 24 13 11l4 6 3-4 7 11z%27 fill=%27%239be48f%27/%3E%3C/svg%3E">
 <title>Mount Rainier: ParkMatch</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -58,6 +59,8 @@
   .bar-actions a, .bar-actions button { display: inline-flex; gap: 8px; align-items: center; padding: 12px 18px; border-radius: 999px; font-weight: 700; font-size: 14.5px; color: #fff; }
   .bar-actions .go { background: #fff; color: var(--ink); }
   .bar-actions a, .bar-actions button { white-space: nowrap; }
+  .nodata { background: var(--sand); border-radius: 20px; padding: 22px; color: var(--ink-2); }
+  #savebtn.on, #cmpbtn.on { background: var(--pop); }
   .credit { position: absolute; z-index: 2; right: 16px; top: 74px; font-size: 12px; color: #fff; opacity: .7; }
   @media (max-width: 860px) {
     .hero-in { padding: 0 18px 130px; }
@@ -71,11 +74,7 @@
 </style>
 </head>
 <body>
-<nav class="nav" id="nav">
-  <a class="logo" href="index.html"><span class="mark"><i data-lucide="mountain-snow"></i></span>ParkMatch</a>
-  <span class="grow"></span>
-  <a class="pill-btn" href="feed.html"><i data-lucide="arrow-left"></i>Back to matches</a>
-</nav>
+<nav class="nav" id="nav"></nav>
 <header class="hero">
   <div class="bg" id="bg"></div>
   <span class="credit">Photo: NPS</span>
@@ -114,70 +113,75 @@
 </main>
 
 <div class="bar-actions" id="actions">
-  <button><i data-lucide="heart"></i>Save</button>
-  <button><i data-lucide="columns-3"></i>Compare</button>
+  <button id="savebtn"><i data-lucide="heart"></i>Save</button>
+  <button id="cmpbtn"><i data-lucide="columns-3"></i>Compare</button>
   <a class="go" id="nps" target="_blank"><span class="long">Official </span>NPS page <i data-lucide="external-link"></i></a>
 </div>
 
-<script src="../design/data.js"></script>
-<script src="../design/common.js"></script>
+<script src="parks.js"></script>
+<script src="app.js"></script>
 <script>
 (() => {
-  const p = window.PM_DATA.detail, m = p.months;
-  const order = m.map((v, i) => [v, i]).sort((a, b) => a[0] - b[0]);
-  const quiet = order.slice(0, 3).map(x => x[1]), busy = order.slice(-3).map(x => x[1]);
-  const peak = order[11][1], maxVisits = m[peak];
-  // "sweet spot": the least busy month that is still part of the busy season (at least 40% of the peak), not one of the top two
-  const season = m.map((v, i) => [v, i]).filter(([v, i]) => v >= 0.4 * maxVisits && i !== order[11][1] && i !== order[10][1]).sort((a, b) => a[0] - b[0]);
-  const sweet = season.length ? season[0][1] : order[0][1];
-  const fewer = Math.round((1 - m[sweet] / maxVisits) * 100);
-  const total = m.reduce((a, b) => a + b, 0);
+  const code = new URLSearchParams(location.search).get("code") || "mora";
+  const p = BY_CODE[code] || BY_CODE.mora;
+  document.title = `${p.name}: ParkMatch`;
+  const back = document.referrer.includes("feed.html") ? document.referrer : "feed.html";
+  document.getElementById("nav").innerHTML = navHtml(`<a class="pill-btn" href="${back}"><i data-lucide="arrow-left"></i><span class="long">Back to matches</span></a>`);
+  updateCounts();
 
-  document.getElementById("bg").style.setProperty("--hero", `url("${p.image}")`);
+  const bg = document.getElementById("bg");
+  if (p.image) bg.style.setProperty("--hero", `url("${p.image}")`); else bg.classList.add("noimg");
   document.getElementById("name").textContent = p.name;
-  document.getElementById("sub").innerHTML = `<span class="chip match"><i data-lucide="badge-check"></i>100% match</span>
-    <span class="chip"><i data-lucide="map-pin"></i>${p.designation} · ${p.states}</span>`;
-  document.getElementById("glance").innerHTML = `
-    <div class="gi hi"><div class="lab"><i data-lucide="calendar-heart"></i>Sweet spot</div><div class="big">${MONTH_NAMES[sweet]}</div>
-      <div class="small"><span class="count" data-to="${fewer}">0</span>% fewer people than ${MONTH_NAMES[peak]}, still in season</div></div>
-    <div class="gi"><div class="lab"><i data-lucide="ticket"></i>Entry</div><div class="big">${feeLabel(p.fee)}</div><div class="small">lowest entrance fee on nps.gov</div></div>
-    <div class="gi"><div class="lab"><i data-lucide="tent"></i>Campgrounds</div><div class="big count" data-to="${p.campgrounds}">0</div><div class="small">listed by the NPS</div></div>
-    <div class="gi"><div class="lab"><i data-lucide="users"></i>Visits a year</div><div class="big"><span class="count" data-to="${(total / 1e6).toFixed(1)}" data-dec="1">0</span>M</div><div class="small">average, 2022 to 2025</div></div>`;
-  document.getElementById("lead").textContent =
-    `Average visits for each month, 2022 to 2025. ${MONTH_NAMES[peak]} is the busiest, with about ${shortNumber(maxVisits)} visits.`;
-  document.getElementById("bars").innerHTML = m.map((v, i) =>
-    `<div class="bar ${quiet.includes(i) ? "q" : busy.includes(i) ? "b" : ""} ${i === THIS_MONTH ? "now" : ""}" data-h="${Math.max(3, v / maxVisits * 100)}" style="--k:${i}"><span class="v">${shortNumber(v)}</span></div>`).join("");
-  document.getElementById("mlab").innerHTML = MONTH_NAMES.map(n => `<span><span class="l3">${n.slice(0, 3)}</span><span class="l1">${n[0]}</span></span>`).join("");
+  document.getElementById("sub").innerHTML = `<span class="chip"><i data-lucide="map-pin"></i>${p.designation || "Park"} · ${p.states.join(", ")}</span>
+    ${p.months ? `<span class="chip match"><i data-lucide="users"></i>${quietText(p)}</span>` : ""}`;
 
-  const icons = { "Hiking": "footprints", "Camping": "tent", "Stargazing": "sparkles", "Astronomy": "telescope", "Biking": "bike", "Fishing": "fish",
-    "Wildlife Watching": "binoculars", "Climbing": "mountain", "Mountain Climbing": "mountain-snow", "Scenic Driving": "car", "Picnicking": "sandwich",
-    "Skiing": "snowflake", "Snowshoeing": "snowflake", "Horseback Riding": "rabbit", "Guided Tours": "flag", "Junior Ranger Program": "badge" };
-  const picks = [...p.activities].sort((a, b) => (b in icons) - (a in icons)).slice(0, 12);
-  document.getElementById("todo").innerHTML = picks.map((a, i) => `<div class="td pop" style="--d:${i * 0.04}s"><i data-lucide="${icons[a] || "leaf"}"></i>${a}</div>`).join("");
-  document.getElementById("acc").innerHTML = p.amenities.filter(a => /accessib|wheelchair|assistive/i.test(a))
-    .map(a => `<span class="rise"><i data-lucide="accessibility"></i>${a}</span>`).join("");
+  const total = yearly(p), spot = sweetSpot(p);
+  document.getElementById("glance").innerHTML = `
+    <div class="gi hi"><div class="lab"><i data-lucide="calendar-heart"></i>Sweet spot</div>
+      ${spot ? `<div class="big">${MONTH_NAMES[spot.month]}</div><div class="small"><span class="count" data-to="${spot.fewer}">0</span>% fewer people than ${MONTH_NAMES[spot.peak]}, still in season</div>`
+             : `<div class="big">Any time</div><div class="small">The NPS doesn't count monthly visits here</div>`}</div>
+    <div class="gi"><div class="lab"><i data-lucide="ticket"></i>Entry</div><div class="big">${feeLabel(p)}</div><div class="small">lowest entrance fee on nps.gov</div></div>
+    <div class="gi"><div class="lab"><i data-lucide="tent"></i>Campgrounds</div><div class="big count" data-to="${p.campgrounds}">0</div><div class="small">listed by the NPS</div></div>
+    <div class="gi"><div class="lab"><i data-lucide="users"></i>Visits a year</div>
+      ${total ? `<div class="big">${total >= 1e6 ? `<span class="count" data-to="${(total / 1e6).toFixed(1)}" data-dec="1">0</span>M` : `<span class="count" data-to="${Math.round(total / 1e3)}">0</span>K`}</div><div class="small">average, 2022 to 2025</div>`
+              : `<div class="big">n/a</div><div class="small">not counted by the NPS</div>`}</div>`;
+
+  if (p.months) {
+    const { quiet, busy, peak } = busyQuiet(p.months), maxVisits = p.months[peak];
+    document.getElementById("lead").textContent =
+      `Average visits for each month, 2022 to 2025. ${MONTH_NAMES[peak]} is the busiest, with about ${shortNumber(maxVisits)} visits.`;
+    document.getElementById("bars").innerHTML = p.months.map((v, i) =>
+      `<div class="bar ${quiet.includes(i) ? "q" : busy.includes(i) ? "b" : ""} ${i === NOW ? "now" : ""}" data-h="${Math.max(3, v / maxVisits * 100)}" style="--k:${i}"><span class="v">${shortNumber(v)}</span></div>`).join("");
+    document.getElementById("mlab").innerHTML = MONTH_NAMES.map(n => `<span><span class="l3">${n.slice(0, 3)}</span><span class="l1">${n[0]}</span></span>`).join("");
+  } else {
+    document.getElementById("lead").textContent = "";
+    document.getElementById("chart").outerHTML = `<div class="nodata">The NPS doesn't publish monthly visit counts for this site, so there's no crowd calendar for it.</div>`;
+  }
+
+  const picks = [...p.activities].sort((a, b) => (b in ACTIVITY_ICONS) - (a in ACTIVITY_ICONS)).slice(0, 12);
+  document.getElementById("todo").innerHTML = picks.length
+    ? picks.map((a, i) => `<div class="td pop" style="--d:${i * 0.04}s"><i data-lucide="${ACTIVITY_ICONS[a] || "leaf"}"></i>${a}</div>`).join("")
+    : `<div class="nodata" style="grid-column:1/-1">No activities are listed for this site on nps.gov.</div>`;
+  const acc = p.amenities.filter(a => /accessib|wheelchair|assistive/i.test(a));
+  document.getElementById("acc").innerHTML = acc.length
+    ? acc.map(a => `<span class="rise"><i data-lucide="accessibility"></i>${a}</span>`).join("")
+    : `<div class="nodata">No accessibility details are listed for this site on nps.gov.</div>`;
   document.getElementById("about").textContent = p.description;
   document.getElementById("nps").href = p.url;
 
-  function countUp(el) {
-    const to = Number(el.dataset.to), dec = Number(el.dataset.dec || 0), start = performance.now();
-    (function tick(t) {
-      const k = Math.min(1, (t - start) / 1100), e = 1 - Math.pow(1 - k, 3);
-      el.textContent = (to * e).toFixed(dec);
-      if (k < 1) requestAnimationFrame(tick);
-    })(start);
-  }
-  const io = new IntersectionObserver(entries => entries.forEach(e => {
-    if (!e.isIntersecting) return;
-    const el = e.target;
-    el.classList.add("in");
-    if (el.id === "chart") el.querySelectorAll(".bar").forEach(b => b.style.height = b.dataset.h + "%");
-    el.querySelectorAll(".count").forEach(countUp);
-    io.unobserve(el);
-  }), { threshold: 0.25 });
-  document.querySelectorAll(".rise, .pop, #chart").forEach(el => io.observe(el));
+  const saveBtn = document.getElementById("savebtn"), cmpBtn = document.getElementById("cmpbtn");
+  const paint = () => {
+    const s = store.get("saved").includes(p.code), c = store.get("compare").includes(p.code);
+    saveBtn.classList.toggle("on", s); saveBtn.innerHTML = `<i data-lucide="heart"></i>${s ? "Saved" : "Save"}`;
+    cmpBtn.classList.toggle("on", c); cmpBtn.innerHTML = `<i data-lucide="${c ? "check" : "columns-3"}"></i>Compare`;
+    lucide.createIcons();
+  };
+  saveBtn.addEventListener("click", () => { toggleIn("saved", p.code); paint(); });
+  cmpBtn.addEventListener("click", () => { toggleIn("compare", p.code, 3); paint(); });
+  paint();
 
-  const bg = document.getElementById("bg"), nav = document.getElementById("nav"), actions = document.getElementById("actions");
+  document.querySelectorAll(".rise, .pop, #chart").forEach(el => reveal.observe(el));
+  const nav = document.getElementById("nav"), actions = document.getElementById("actions");
   addEventListener("scroll", () => {
     bg.style.transform = `translateY(${scrollY * 0.35}px)`;
     nav.classList.toggle("solid", scrollY > innerHeight * 0.6);

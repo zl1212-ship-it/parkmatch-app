@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%2317402d%27/%3E%3Cpath d=%27M5 24 13 11l4 6 3-4 7 11z%27 fill=%27%239be48f%27/%3E%3C/svg%3E">
 <title>ParkMatch: your next park in 3 taps</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -88,12 +89,7 @@
 </style>
 </head>
 <body>
-<nav class="nav" id="nav">
-  <a class="logo" href="index.html"><span class="mark"><i data-lucide="mountain-snow"></i></span>ParkMatch</a>
-  <span class="grow"></span>
-  <a class="pill-btn" href="feed.html"><i data-lucide="sparkles"></i>Explore</a>
-  <a class="pill-btn" href="#"><i data-lucide="heart"></i></a>
-</nav>
+<nav class="nav" id="nav"></nav>
 
 <header class="hero">
   <div class="bg" id="herobg"></div>
@@ -136,36 +132,37 @@
 </div>
 
 <section class="season" id="season">
-  <h2 class="rise">In season this December</h2>
-  <p class="lead rise" style="--d:.1s">Parks where December is one of the busiest months of the year, from NPS visitor counts for 2022 to 2025.</p>
+  <h2 class="rise" id="seasontitle">In season this month</h2>
+  <p class="lead rise" style="--d:.1s"><span id="seasonlead"></span></p>
   <div class="rail" id="rail"></div>
 </section>
 <footer class="footer">
-  <span>ParkMatch grows out of our CSE 583 group project at the University of Washington.</span>
-  <span>Data: NPS API and NPS Visitor Use Statistics. Photos: National Park Service.</span>
+  <span>ParkMatch grows out of a CSE 583 group project at the University of Washington. <a href="https://github.com/zl1212-ship-it/parkmatch-app" style="text-decoration:underline">Source</a></span>
+  <span>Data: NPS API and NPS Visitor Use Statistics. Photos: National Park Service. Not affiliated with the NPS.</span>
 </footer>
 
-<script src="../design/data.js"></script>
-<script src="../design/common.js"></script>
+<script src="parks.js"></script>
+<script src="app.js"></script>
 <script>
 (() => {
-  const D = window.PM_DATA;
-  const byCode = Object.fromEntries([...D.results, ...D.in_season, D.detail].map(p => [p.code, p]));
-  document.getElementById("herobg").style.setProperty("--hero", `url("${D.detail.image}")`);
+  document.getElementById("nav").innerHTML = navHtml();
+  const hero = BY_CODE.mora;
+  document.getElementById("herobg").style.setProperty("--hero", `url("${hero.image}")`);
 
-  const vibes = [["Mountains", byCode.mora.image], ["Coast & islands", byCode.viis.image],
-                 ["Desert", byCode.bibe.image], ["Forests & lakes", byCode.noca.image]];
-  document.getElementById("vibes").innerHTML = vibes.map(([label, img], i) =>
-    `<button class="tile pop" style="--d:${i * 0.07}s;--img:url('${img}')"><div class="img"></div><span>${label}</span><b class="tick"><i data-lucide="check"></i></b></button>`).join("");
-  const acts = [["footprints", "Hiking"], ["tent", "Camping"], ["binoculars", "Wildlife"], ["sparkles", "Stargazing"], ["waves", "On the water"], ["landmark", "History"]];
-  document.getElementById("acts").innerHTML = acts.map(([ic, label], i) =>
-    `<button class="itile pop" style="--d:${i * 0.05}s"><i data-lucide="${ic}"></i>${label}</button>`).join("");
-  const whens = [["calendar", "This month"], ["flower-2", "Spring"], ["sun", "Summer"], ["leaf", "Fall"], ["snowflake", "Winter"]];
-  document.getElementById("when").innerHTML = whens.map(([ic, label]) => `<button class="seg one"><i data-lucide="${ic}"></i>${label}</button>`).join("");
-  const needs = [["users", "Avoid crowds"], ["ticket", "Free entry"], ["accessibility", "Accessible"], ["baby", "Good for kids"]];
-  document.getElementById("needs").innerHTML = needs.map(([ic, label]) => `<button class="seg"><i data-lucide="${ic}"></i>${label}</button>`).join("");
+  // step 1: scenery, one photo per choice
+  const vibeImage = v => (BY_CODE[VIBES[v].pick] && BY_CODE[VIBES[v].pick].image) ||
+    (PARKS.find(p => p.image && has(p.topics, VIBES[v].topics)) || {}).image || "";
+  document.getElementById("vibes").innerHTML = Object.keys(VIBES).map((v, i) =>
+    `<button class="tile pop" data-vibe="${v}" style="--d:${i * 0.07}s;--img:url('${vibeImage(v)}')"><div class="img"></div><span>${VIBES[v].label}</span><b class="tick"><i data-lucide="check"></i></b></button>`).join("");
+  // step 2: activities
+  document.getElementById("acts").innerHTML = Object.entries(ACTIVITIES).map(([k, a], i) =>
+    `<button class="itile pop" data-act="${k}" style="--d:${i * 0.05}s"><i data-lucide="${a.icon}"></i>${a.label}</button>`).join("");
+  // step 3: when, and needs
+  document.getElementById("when").innerHTML = Object.entries(SEASONS).map(([k, s]) =>
+    `<button class="seg" data-when="${k}"><i data-lucide="${s.icon}"></i>${k === "now" ? MONTH_NAMES[NOW] : s.label}</button>`).join("");
+  document.getElementById("needs").innerHTML = Object.entries(NEEDS).map(([k, n]) =>
+    `<button class="seg" data-need="${k}"><i data-lucide="${n.icon}"></i>${n.label}</button>`).join("");
 
-  // the finder: one question at a time, Next lights up once something is picked
   let step = 0;
   const qs = [...document.querySelectorAll(".q")], bars = [...document.querySelectorAll(".steps b")], next = document.getElementById("next");
   const picked = () => qs[step].querySelector(".sel") !== null;
@@ -173,52 +170,53 @@
     document.querySelectorAll(".tile").forEach(x => x.classList.remove("sel")); t.classList.add("sel"); next.disabled = false;
     setTimeout(() => next.click(), 380);  // one tap is enough on the first question
   }));
-  document.querySelectorAll(".itile, #needs .seg").forEach(b => b.addEventListener("click", () => { b.classList.toggle("sel"); next.disabled = !picked(); }));
-  document.querySelectorAll("#when .seg").forEach(b => b.addEventListener("click", () => {
-    document.querySelectorAll("#when .seg").forEach(x => x.classList.remove("sel")); b.classList.add("sel"); next.disabled = false; }));
+  document.querySelectorAll(".itile, [data-need]").forEach(b => b.addEventListener("click", () => {
+    b.classList.toggle("sel"); next.disabled = !picked(); }));
+  document.querySelectorAll("[data-when]").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll("[data-when]").forEach(x => x.classList.remove("sel")); b.classList.add("sel"); next.disabled = false; }));
   next.addEventListener("click", () => {
-    if (step === 2) return showMatching();
+    if (step === 2) return go();
     qs[step].classList.remove("show"); step += 1; qs[step].classList.add("show");
     bars[step].classList.add("on"); next.disabled = !picked();
     if (step === 2) next.innerHTML = 'Show my parks <i data-lucide="sparkles"></i>';
     lucide.createIcons(); playIn(qs[step]);
   });
-  function showMatching() {
+
+  function go() {
+    const sel = attr => [...document.querySelectorAll(`[${attr}].sel`)].map(b => b.getAttribute(attr));
+    const q = new URLSearchParams();
+    if (sel("data-vibe")[0]) q.set("vibe", sel("data-vibe")[0]);
+    if (sel("data-act").length) q.set("do", sel("data-act").join(","));
+    if (sel("data-when")[0]) q.set("when", sel("data-when")[0]);
+    if (sel("data-need").length) q.set("need", sel("data-need").join(","));
+    const found = match(readChoices("?" + q)).length;
     const box = document.getElementById("matching"), num = document.getElementById("countdown");
     box.classList.add("show");
-    const start = performance.now(), from = 475, to = D.results.length;
+    const start = performance.now(), from = PARKS.length;
     (function tick(t) {
       const k = Math.min(1, (t - start) / 1400), eased = 1 - Math.pow(1 - k, 3);
-      num.textContent = Math.round(from - (from - to) * eased);
-      if (k < 1) requestAnimationFrame(tick); else setTimeout(() => location.href = "feed.html", 450);
+      num.textContent = Math.round(from - (from - found) * eased);
+      if (k < 1) requestAnimationFrame(tick); else setTimeout(() => { location.href = "feed.html?" + q; }, 450);
     })(start);
   }
 
-  // in-season rail
-  document.getElementById("rail").innerHTML = D.in_season.map((p, i) => {
-    const q = quietMonths(p.months), busy = p.months.map((v, j) => [v, j]).sort((a, b) => b[0] - a[0]).slice(0, 3).map(x => x[1]);
-    const peak = Math.max(...p.months);
-    return `<a class="scard rise" style="--d:${i * 0.08}s;--img:url('${p.image}')" href="park.html"><div class="img"></div>
+  // in season this month: national parks where this month is busier than their average month
+  const inSeason = PARKS.filter(p => p.designation === "National Park" && p.months && p.image && yearly(p) > 300000)
+    .map(p => ({ p, ratio: p.months[NOW] / (yearly(p) / 12) })).sort((a, b) => b.ratio - a.ratio).slice(0, 8);
+  document.getElementById("seasontitle").textContent = `In season this ${MONTH_NAMES[NOW]}`;
+  document.getElementById("seasonlead").textContent =
+    `National parks where ${MONTH_NAMES[NOW]} is one of the busiest months of the year, from NPS visitor counts for 2022 to 2025.`;
+  document.getElementById("rail").innerHTML = inSeason.map(({ p, ratio }, i) => `
+    <a class="scard rise" style="--d:${i * 0.06}s;--img:url('${p.image}')" href="park.html?code=${p.code}"><div class="img"></div>
       <span class="tag"><i data-lucide="sun"></i>In season</span>
-      <div class="body"><h3>${p.name.replace(" National Park", "")}</h3><div class="st">${p.designation} · ${p.states}</div>
-        <div class="crowd">${p.months.map((v, j) => `<i data-h="${Math.max(8, v / peak * 100)}" class="${busy.includes(j) ? "b" : q.includes(j) ? "q" : ""} ${j === THIS_MONTH ? "now" : ""}" style="--k:${j}"></i>`).join("")}</div>
-        <div class="crowd-l">${MONTHS.map(m => `<span>${m}</span>`).join("")}</div>
-        <div class="say">December visits run <b>${Math.round((p.december_vs_average - 1) * 100)}% above</b> its average month.</div></div></a>`;
-  }).join("");
+      <div class="body"><h3>${p.name.replace(" National Park", "")}</h3><div class="st">${p.designation} · ${p.states.join(", ")}</div>
+        ${crowdStrip(p)}
+        <div class="say">${MONTH_NAMES[NOW]} visits run <b>${Math.round((ratio - 1) * 100)}% above</b> its average month.</div></div></a>`).join("");
 
-  // play entrance animations as things scroll into view
-  function playIn(root = document) {
-    root.querySelectorAll(".rise, .pop").forEach(el => io.observe(el));
-  }
-  const io = new IntersectionObserver(entries => entries.forEach(e => {
-    if (!e.isIntersecting) return;
-    e.target.classList.add("in");
-    e.target.querySelectorAll(".crowd i").forEach(b => b.style.height = b.dataset.h + "%");
-    io.unobserve(e.target);
-  }), { threshold: 0.2 });
   playIn();
+  updateCounts();
   const nav = document.getElementById("nav");
-  addEventListener("scroll", () => nav.classList.toggle("solid", scrollY > innerHeight * 0.75));
+  addEventListener("scroll", () => nav.classList.toggle("solid", scrollY > innerHeight * 0.75), { passive: true });
   lucide.createIcons();
 })();
 </script>
