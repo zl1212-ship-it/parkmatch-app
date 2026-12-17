@@ -2,6 +2,8 @@
 
 Find the U.S. national park that fits you, in three taps.
 
+**Try it:** https://zl1212-ship-it.github.io/parkmatch-app/
+
 Answer three quick questions (the scenery you want, what you'd like to do, and when you're going), and
 ParkMatch checks all 475 National Park System sites. Every match comes with a score, the reasons
 behind it, and a twelve-month crowd chart, so you can see at a glance why a park fits and when it's
